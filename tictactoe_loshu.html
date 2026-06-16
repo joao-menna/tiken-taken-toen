@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jogo da Velha — Quadrado Mágico Lo Shu</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    h1 { font-size: 1.6rem; letter-spacing: .05em; margin-bottom: .25rem; color: #a78bfa; }
+    .subtitle { font-size: .85rem; color: #94a3b8; margin-bottom: 1.5rem; }
+
+    .legend { display: flex; gap: 1.5rem; margin-bottom: 1rem; font-size: .85rem; }
+    .legend span { display: flex; align-items: center; gap: .4rem; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot-x { background: #f472b6; }
+    .dot-o { background: #34d399; }
+
+    #status {
+      font-size: 1rem; font-weight: 600; height: 1.6rem;
+      margin-bottom: 1rem; color: #fbbf24;
+    }
+
+    /* Tabuleiro duplo: jogo + Lo Shu */
+    .boards-wrap {
+      display: flex;
+      gap: 2.5rem;
+      align-items: flex-start;
+    }
+
+    .board-label {
+      text-align: center;
+      font-size: .75rem;
+      color: #64748b;
+      margin-bottom: .5rem;
+      letter-spacing: .04em;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 110px);
+      grid-template-rows:    repeat(3, 110px);
+      gap: 8px;
+    }
+
+    .loShu-board {
+      display: grid;
+      grid-template-columns: repeat(3, 70px);
+      grid-template-rows:    repeat(3, 70px);
+      gap: 6px;
+    }
+
+    .cell {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+      user-select: none;
+    }
+
+    .cell:hover:not(.taken) { background: #273549; transform: scale(1.04); }
+    .cell.taken { cursor: default; }
+    .cell.x { color: #f472b6; }
+    .cell.o { color: #34d399; }
+    .cell.win { background: #1d3a2f; border-color: #34d399; animation: pulse .6s ease-in-out 2; }
+    .cell.win.x { background: #3a1d2f; border-color: #f472b6; }
+
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+
+    /* Lo Shu mini-grid cells */
+    .ls-cell {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: .85rem;
+      font-weight: 700;
+      color: #64748b;
+      position: relative;
+      transition: background .2s, border-color .2s;
+    }
+
+    .ls-cell .ls-num  { font-size: 1.1rem; color: #94a3b8; }
+    .ls-cell .ls-mark { font-size: .75rem; position: absolute; top: 3px; right: 5px; }
+    .ls-cell.ls-x { background: #2d1f2e; border-color: #f472b6; }
+    .ls-cell.ls-x .ls-num { color: #f472b6; }
+    .ls-cell.ls-o { background: #1a2e26; border-color: #34d399; }
+    .ls-cell.ls-o .ls-num { color: #34d399; }
+    .ls-cell.ls-win-o { background: #0d2e1e; border-color: #a3e635; }
+    .ls-cell.ls-win-x { background: #3a0f2a; border-color: #f9a8d4; }
+
+    #restart {
+      margin-top: 1.5rem;
+      padding: .55rem 1.6rem;
+      background: #7c3aed;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    #restart:hover { background: #6d28d9; }
+
+    .info-box {
+      margin-top: 2rem;
+      max-width: 700px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1rem 1.2rem;
+      font-size: .8rem;
+      color: #94a3b8;
+      line-height: 1.7;
+    }
+
+    .info-box h2 { font-size: .9rem; color: #a78bfa; margin-bottom: .5rem; }
+    .info-box code {
+      background: #0f172a;
+      padding: .1rem .35rem;
+      border-radius: 4px;
+      font-family: monospace;
+      color: #7dd3fc;
+    }
+
+    #move-log {
+      margin-top: 1rem;
+      max-width: 500px;
+      width: 100%;
+      font-size: .78rem;
+      color: #64748b;
+      text-align: center;
+      min-height: 1.2rem;
+    }
+
+    .sum-line {
+      margin-top: .5rem;
+      font-size: .75rem;
+      color: #475569;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Jogo da Velha</h1>
+  <p class="subtitle">Opção 2 — Quadrado Mágico Lo Shu</p>
+
+  <div class="legend">
+    <span><span class="dot dot-x"></span> Você (X)</span>
+    <span><span class="dot dot-o"></span> Computador (O)</span>
+  </div>
+
+  <div id="status">Sua vez!</div>
+
+  <div class="boards-wrap">
+    <!-- Tabuleiro de jogo -->
+    <div>
+      <p class="board-label">TABULEIRO</p>
+      <div class="board" id="board">
+        <div class="cell" data-i="0"></div>
+        <div class="cell" data-i="1"></div>
+        <div class="cell" data-i="2"></div>
+        <div class="cell" data-i="3"></div>
+        <div class="cell" data-i="4"></div>
+        <div class="cell" data-i="5"></div>
+        <div class="cell" data-i="6"></div>
+        <div class="cell" data-i="7"></div>
+        <div class="cell" data-i="8"></div>
+      </div>
+    </div>
+
+    <!-- Mini-grade Lo Shu -->
+    <div>
+      <p class="board-label">LO SHU (somas = 15)</p>
+      <div class="loShu-board" id="loShu">
+        <!-- gerado por JS -->
+      </div>
+      <p class="sum-line" id="sumLine"></p>
+    </div>
+  </div>
+
+  <div id="move-log"></div>
+
+  <button id="restart">Reiniciar</button>
+
+  <div class="info-box">
+    <h2>Como o Quadrado Mágico Lo Shu é aplicado</h2>
+    <p>
+      O Lo Shu é uma grade 3×3 onde cada número de 1 a 9 aparece exatamente uma vez
+      e toda linha, coluna e diagonal soma <strong>15</strong>.
+      O mapeamento entre posições do tabuleiro e números Lo Shu é:
+    </p>
+    <pre style="margin:.5rem 0;font-family:monospace;color:#7dd3fc">
+  2 | 9 | 4
+  ---------
+  7 | 5 | 3
+  ---------
+  6 | 1 | 8
+    </pre>
+    <p>
+      Cada jogador acumula um <em>conjunto de números</em> (não posições).
+      Uma vitória ocorre quando <strong>qualquer 3 números do conjunto somam 15</strong>
+      — isso equivale a completar uma linha/coluna/diagonal.
+      Para escolher a melhor jogada, a IA percorre os números livres e verifica:
+    </p>
+    <ol style="padding-left:1.2rem;margin-top:.4rem">
+      <li>Se algum número livre completa uma soma 15 para <code>O</code> → joga ali (vence).</li>
+      <li>Se algum número livre completaria uma soma 15 para <code>X</code> → joga ali (bloqueia).</li>
+      <li>Entre os restantes, escolhe o de <strong>maior valor estratégico</strong>
+          (centro=5, cantos=pares, lados=ímpares).</li>
+    </ol>
+  </div>
+
+<script>
+  // ─── Lo Shu: grade posição → valor ─────────────────────────────────────────
+  // posições do tabuleiro (esquerda→direita, cima→baixo): 0..8
+  // Lo Shu layout:
+  //   2  9  4
+  //   7  5  3
+  //   6  1  8
+  const LO_SHU = [2, 9, 4, 7, 5, 3, 6, 1, 8];
+  // inverso: valor → posição no tabuleiro
+  const VAL_TO_POS = {};
+  LO_SHU.forEach((v, i) => { VAL_TO_POS[v] = i; });
+
+  const ALL_NUMS = [1,2,3,4,5,6,7,8,9];
+  const WINS_SUM = 15;
+
+  // Triplas cujos valores somam 15 (todas as combinações de 3 de {1..9})
+  const WIN_TRIPLES = [];
+  for (let a=0;a<9;a++) for (let b=a+1;b<9;b++) for (let c=b+1;c<9;c++) {
+    if (ALL_NUMS[a]+ALL_NUMS[b]+ALL_NUMS[c]===WINS_SUM)
+      WIN_TRIPLES.push([ALL_NUMS[a], ALL_NUMS[b], ALL_NUMS[c]]);
+  }
+
+  // Prioridade intrínseca de cada número (usado como desempate)
+  const PRIORITY = { 5:10, 2:7, 4:7, 6:7, 8:7, 1:5, 3:5, 7:5, 9:5 };
+
+  let numsX, numsO, freeNums, board, gameOver;
+
+  const cells   = document.querySelectorAll('.cell');
+  const status  = document.getElementById('status');
+  const moveLog = document.getElementById('move-log');
+  const sumLine = document.getElementById('sumLine');
+
+  // ─── Lo Shu mini-grid ──────────────────────────────────────────────────────
+  const lsGrid = document.getElementById('loShu');
+  const lsCells = [];
+
+  function buildLoShuGrid() {
+    lsGrid.innerHTML = '';
+    LO_SHU.forEach(v => {
+      const d = document.createElement('div');
+      d.className = 'ls-cell';
+      d.innerHTML = `<span class="ls-mark"></span><span class="ls-num">${v}</span>`;
+      lsGrid.appendChild(d);
+      lsCells.push(d);
+    });
+  }
+
+  function updateLoShuGrid() {
+    LO_SHU.forEach((v, i) => {
+      const d = lsCells[i];
+      d.className = 'ls-cell';
+      d.querySelector('.ls-mark').textContent = '';
+      if (numsX.has(v)) { d.classList.add('ls-x'); d.querySelector('.ls-mark').textContent='X'; }
+      if (numsO.has(v)) { d.classList.add('ls-o'); d.querySelector('.ls-mark').textContent='O'; }
+    });
+  }
+
+  function highlightLoShuWin(triple, player) {
+    triple.forEach(v => {
+      const i = LO_SHU.indexOf(v);
+      lsCells[i].classList.add(player==='O' ? 'ls-win-o' : 'ls-win-x');
+    });
+    sumLine.textContent = `${triple.join(' + ')} = 15 ✓`;
+  }
+
+  // ─── Lógica ────────────────────────────────────────────────────────────────
+
+  function init() {
+    numsX    = new Set();
+    numsO    = new Set();
+    freeNums = new Set(ALL_NUMS);
+    board    = Array(9).fill('');
+    gameOver = false;
+
+    cells.forEach(c => { c.textContent=''; c.className='cell'; });
+    status.textContent  = 'Sua vez!';
+    moveLog.textContent = '';
+    sumLine.textContent = '';
+    buildLoShuGrid();
+  }
+
+  /** Verifica se o conjunto 'nums' contém alguma tripla que soma 15. */
+  function hasWon(nums) {
+    return WIN_TRIPLES.some(([a,b,c]) => nums.has(a) && nums.has(b) && nums.has(c));
+  }
+
+  /** Retorna a tripla vencedora ou null. */
+  function winTriple(nums) {
+    return WIN_TRIPLES.find(([a,b,c]) => nums.has(a) && nums.has(b) && nums.has(c)) || null;
+  }
+
+  /** Encontra número livre que, ao ser adicionado a 'nums', forma soma 15. */
+  function findWinNum(nums) {
+    for (const v of freeNums) {
+      const tmp = new Set(nums); tmp.add(v);
+      if (hasWon(tmp)) return v;
+    }
+    return null;
+  }
+
+  function aiChoose() {
+    // 1. vencer
+    const win = findWinNum(numsO);
+    if (win !== null) { moveLog.textContent = `IA escolheu ${win} → completa soma 15!`; return win; }
+
+    // 2. bloquear
+    const block = findWinNum(numsX);
+    if (block !== null) { moveLog.textContent = `IA escolheu ${block} → bloqueio.`; return block; }
+
+    // 3. maior prioridade entre livres
+    let best = null, bestP = -1;
+    for (const v of freeNums) {
+      if (PRIORITY[v] > bestP) { best=v; bestP=PRIORITY[v]; }
+    }
+    moveLog.textContent = `IA escolheu ${best} (prioridade ${bestP}).`;
+    return best;
+  }
+
+  function applyMove(num, player) {
+    const pos = VAL_TO_POS[num];
+    board[pos] = player;
+    freeNums.delete(num);
+    if (player==='X') numsX.add(num); else numsO.add(num);
+
+    const c = cells[pos];
+    c.textContent = player;
+    c.classList.add('taken', player.toLowerCase());
+    updateLoShuGrid();
+    return pos;
+  }
+
+  function highlightBoardWin(triple, player) {
+    triple.forEach(v => {
+      const pos = VAL_TO_POS[v];
+      cells[pos].classList.add('win');
+      if (player==='X') cells[pos].classList.add('x');
+    });
+  }
+
+  function handleClick(e) {
+    const pos = +e.currentTarget.dataset.i;
+    if (gameOver || board[pos] !== '') return;
+
+    const num = LO_SHU[pos];
+    applyMove(num, 'X');
+
+    if (hasWon(numsX)) {
+      const t = winTriple(numsX);
+      highlightBoardWin(t,'X'); highlightLoShuWin(t,'X');
+      status.textContent = '🎉 Você venceu!'; gameOver=true; return;
+    }
+    if (freeNums.size===0) { status.textContent='Empate!'; gameOver=true; return; }
+
+    status.textContent = 'Computador pensando…';
+
+    setTimeout(() => {
+      const choice = aiChoose();
+      applyMove(choice, 'O');
+
+      if (hasWon(numsO)) {
+        const t = winTriple(numsO);
+        highlightBoardWin(t,'O'); highlightLoShuWin(t,'O');
+        status.textContent='Computador venceu!'; gameOver=true; return;
+      }
+      if (freeNums.size===0) { status.textContent='Empate!'; gameOver=true; return; }
+
+      status.textContent='Sua vez!';
+    }, 350);
+  }
+
+  cells.forEach(c => c.addEventListener('click', handleClick));
+  document.getElementById('restart').addEventListener('click', init);
+
+  init();
+</script>
+</body>
+</html>
